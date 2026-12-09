@@ -1,0 +1,541 @@
+<title>RSI 自进化架构</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@500;600&display=swap">
+<style>
+/* design plan
+   color: cool paper + navy ink, one accent, semantic pass/amber/reject
+   type: IBM Plex Serif (headings) / Plex Sans (body) / Plex Mono (data, labels)
+   layout: single reading column; loop drawn as a left rail with staged cards
+*/
+:root{
+  --bg:#f2f4f3;
+  --paper:#fbfcfa;
+  --surface:#ffffff;
+  --sunk:#e8ece9;
+  --fg:#11181c;
+  --muted:#5c6b74;
+  --line:#d6dedb;
+  --line-strong:#b6c2bd;
+  --accent:#16324f;
+  --accent-2:#2b5f8a;
+  --accent-soft:#e3ecf3;
+  --pass:#256b52;
+  --pass-soft:#e2f0ea;
+  --warn:#8a5a06;
+  --warn-soft:#f6ecd8;
+  --reject:#8f3030;
+  --reject-soft:#f6e4e2;
+  --radius:6px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0b1216;
+    --paper:#101a1f;
+    --surface:#16232a;
+    --sunk:#1b2a31;
+    --fg:#dfe8ec;
+    --muted:#93a5ae;
+    --line:#243740;
+    --line-strong:#354c57;
+    --accent:#8fb8d8;
+    --accent-2:#7aa8cd;
+    --accent-soft:#162c3a;
+    --pass:#65c39b;
+    --pass-soft:#122b23;
+    --warn:#d9ab5c;
+    --warn-soft:#2b2314;
+    --reject:#e09190;
+    --reject-soft:#2e1a1a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0b1216;
+  --paper:#101a1f;
+  --surface:#16232a;
+  --sunk:#1b2a31;
+  --fg:#dfe8ec;
+  --muted:#93a5ae;
+  --line:#243740;
+  --line-strong:#354c57;
+  --accent:#8fb8d8;
+  --accent-2:#7aa8cd;
+  --accent-soft:#162c3a;
+  --pass:#65c39b;
+  --pass-soft:#122b23;
+  --warn:#d9ab5c;
+  --warn-soft:#2b2314;
+  --reject:#e09190;
+  --reject-soft:#2e1a1a;
+  color-scheme: dark;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--fg);
+  font-family:"IBM Plex Sans",-apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  font-size:15.5px;
+  line-height:1.75;
+  -webkit-font-smoothing:antialiased;
+  font-feature-settings:"kern" 1;
+}
+.wrap{
+  max-width:1060px;
+  margin:0 auto;
+  padding-block:3.2rem 4.5rem;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));
+  padding-right:max(16px, env(safe-area-inset-right, 0px));
+}
+code,.mono{font-family:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-ligatures:none}
+h1,h2,h3,h4{font-family:"IBM Plex Serif",Georgia,"Songti SC",serif;font-weight:600;line-height:1.28;text-wrap:balance;margin:0}
+
+/* header */
+header{padding-bottom:2rem;border-bottom:1px solid var(--line-strong);margin-bottom:.5rem}
+.kicker{
+  font-family:"IBM Plex Mono",monospace;font-size:.7rem;letter-spacing:.18em;
+  text-transform:uppercase;color:var(--accent-2);margin:0 0 1rem;
+}
+h1{font-size:clamp(1.9rem,4.4vw,2.75rem);letter-spacing:-.01em}
+.lede{max-width:64ch;margin:1rem 0 0;color:var(--muted);font-size:1.02rem}
+.lede strong{color:var(--fg);font-weight:600}
+
+/* sections */
+section{margin-top:3.4rem}
+.sec-head{display:flex;align-items:baseline;gap:.85rem;flex-wrap:wrap;margin-bottom:.5rem}
+.sec-num{font-family:"IBM Plex Mono",monospace;font-size:.72rem;color:var(--muted);letter-spacing:.1em}
+h2{font-size:1.36rem;letter-spacing:-.005em}
+.sec-note{margin:.5rem 0 0;max-width:68ch;color:var(--muted);font-size:.94rem}
+h3{font-size:1.04rem;margin-top:2rem}
+
+/* ---- loop ---- */
+.cycle{position:relative;padding-left:58px;margin-top:1.8rem}
+.rail{
+  position:absolute;left:20px;top:10px;bottom:10px;width:0;
+  border-left:2px dashed var(--line-strong);
+}
+.stage{position:relative;margin-bottom:14px}
+.dot{
+  position:absolute;left:-58px;top:0;
+  width:42px;height:42px;border-radius:50%;
+  background:var(--paper);border:1.5px solid var(--accent-2);
+  color:var(--accent-2);
+  font-family:"IBM Plex Mono",monospace;font-size:.86rem;font-weight:500;
+  display:flex;align-items:center;justify-content:center;
+}
+.stage-card{
+  background:var(--surface);border:1px solid var(--line);
+  border-radius:var(--radius);padding:14px 18px 16px;
+}
+.stage-card .who{
+  font-family:"IBM Plex Mono",monospace;font-size:.62rem;letter-spacing:.12em;
+  text-transform:uppercase;color:var(--muted);
+}
+.stage-card h4{font-size:1.01rem;margin:.15rem 0 .35rem}
+.stage-card p{margin:0;font-size:.9rem;color:var(--muted)}
+.stage-card p + p{margin-top:.4rem}
+.stage-card code{font-size:.79rem;background:var(--sunk);padding:.06rem .3rem;border-radius:3px;word-break:break-word}
+.stage-card.gate{border-color:var(--accent-2);border-width:1.5px}
+
+.forks{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:.8rem}
+.fork{border-radius:4px;padding:9px 12px;font-size:.83rem;line-height:1.6;border-left:3px solid}
+.fork .yes-no{font-family:"IBM Plex Mono",monospace;font-size:.66rem;letter-spacing:.1em;display:block;margin-bottom:.1rem}
+.fork.pass{background:var(--pass-soft);border-color:var(--pass);color:var(--fg)}
+.fork.pass .yes-no{color:var(--pass)}
+.fork.reject{background:var(--reject-soft);border-color:var(--reject);color:var(--fg)}
+.fork.reject .yes-no{color:var(--reject)}
+
+.loopback{
+  position:relative;margin-top:6px;
+  border:1px dashed var(--line-strong);border-radius:var(--radius);
+  padding:12px 16px;font-size:.86rem;color:var(--muted);
+  display:flex;gap:.7rem;align-items:flex-start;
+  background:var(--paper);
+}
+.loopback .sym{color:var(--accent-2);font-family:monospace;font-size:1.1rem;line-height:1.4}
+.loopback b{color:var(--fg);font-weight:600}
+
+/* ---- gate table ---- */
+.tablebox{overflow-x:auto;margin-top:1.3rem;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
+table{border-collapse:collapse;width:100%;min-width:560px;font-size:.87rem}
+th,td{text-align:left;padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{
+  font-family:"IBM Plex Mono",monospace;font-size:.66rem;letter-spacing:.09em;
+  text-transform:uppercase;color:var(--muted);font-weight:500;background:var(--sunk);
+}
+tbody tr:last-child td{border-bottom:none}
+td b{font-weight:600}
+.tag{
+  font-family:"IBM Plex Mono",monospace;font-size:.64rem;letter-spacing:.06em;
+  padding:.14rem .42rem;border-radius:3px;white-space:nowrap;display:inline-block;
+}
+.t-pass{background:var(--pass-soft);color:var(--pass)}
+.t-warn{background:var(--warn-soft);color:var(--warn)}
+.t-rej{background:var(--reject-soft);color:var(--reject)}
+
+/* ---- candidate bars ---- */
+.bars{margin-top:1.5rem;display:flex;flex-direction:column;gap:.15rem}
+.bar-row{
+  display:grid;grid-template-columns:196px 1fr 96px;gap:14px;align-items:center;
+  padding:.62rem 0;border-bottom:1px solid var(--line);min-width:0;
+}
+.bar-row:first-child{border-top:1px solid var(--line)}
+.bar-label{font-size:.86rem;min-width:0}
+.bar-label .sub{display:block;font-family:"IBM Plex Mono",monospace;font-size:.66rem;color:var(--muted);letter-spacing:.03em}
+.track{position:relative;height:16px;background:var(--sunk);border-radius:2px;overflow:hidden;min-width:0}
+.fill{position:absolute;left:0;top:0;bottom:0;border-radius:2px}
+.f-pass{background:var(--pass)}
+.f-rej{background:var(--reject)}
+.f-adopt{background:var(--accent-2)}
+.val{font-family:"IBM Plex Mono",monospace;font-size:.8rem;text-align:right;font-variant-numeric:tabular-nums}
+.val small{display:block;font-size:.64rem;color:var(--muted);letter-spacing:.02em}
+.axis{
+  display:grid;grid-template-columns:196px 1fr 96px;gap:14px;
+  font-family:"IBM Plex Mono",monospace;font-size:.64rem;color:var(--muted);
+  padding-top:.3rem;
+}
+.axis .ticks{display:flex;justify-content:space-between}
+.bar-note{margin-top:.9rem;font-size:.84rem;color:var(--muted);max-width:66ch}
+.bar-note b{color:var(--fg)}
+
+/* ---- steps ---- */
+.steps{margin-top:1.4rem;display:flex;flex-direction:column}
+.step{
+  display:grid;grid-template-columns:104px 1fr;gap:1.2rem;
+  padding:1.05rem 0;border-top:1px solid var(--line);min-width:0;
+}
+.step:last-child{border-bottom:1px solid var(--line)}
+.stamp{
+  font-family:"IBM Plex Mono",monospace;font-size:.68rem;color:var(--muted);
+  letter-spacing:.04em;padding-top:.2rem;line-height:1.55;
+}
+.stamp b{display:block;color:var(--accent-2);font-weight:500;font-size:.72rem}
+.step-body{min-width:0}
+.step-body h4{font-size:.97rem;margin:0 0 .3rem}
+.step-body p{margin:0;font-size:.9rem;color:var(--muted)}
+.step-body p+p{margin-top:.42rem}
+.step-body code{font-size:.78rem;background:var(--sunk);padding:.06rem .3rem;border-radius:3px;word-break:break-word}
+.verdict{margin-top:.5rem;padding-left:.65rem;border-left:2px solid var(--accent-2);font-size:.84rem;color:var(--fg)}
+.verdict.pass{border-color:var(--pass)}
+.verdict.rej{border-color:var(--reject)}
+
+/* ---- mapping cards ---- */
+.pairs{display:grid;grid-template-columns:repeat(auto-fit,minmax(255px,1fr));gap:12px;margin-top:1.4rem}
+.pair{
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+  padding:13px 16px;min-width:0;
+}
+.pair .part{font-family:"IBM Plex Mono",monospace;font-size:.66rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.pair .arrowto{color:var(--line-strong);font-family:monospace;margin:.1rem 0}
+.pair .where{font-size:.9rem;font-weight:600}
+.pair .why{margin:.25rem 0 0;font-size:.83rem;color:var(--muted)}
+
+.warnbox{
+  margin-top:1.6rem;background:var(--warn-soft);border:1px solid var(--warn);
+  border-radius:var(--radius);padding:16px 18px;
+}
+.warnbox h4{font-size:.98rem;margin:0 0 .4rem;color:var(--warn)}
+.warnbox p{margin:0;font-size:.89rem}
+.warnbox p+p{margin-top:.45rem}
+
+footer{margin-top:3.8rem;border-top:1px solid var(--line-strong);padding-top:1.3rem;font-size:.79rem;color:var(--muted);line-height:1.75}
+footer .mono{font-size:.74rem}
+
+@media (max-width:720px){
+  .forks{grid-template-columns:1fr}
+  .bar-row,.axis{grid-template-columns:130px 1fr 78px;gap:10px}
+  .step{grid-template-columns:1fr;gap:.45rem}
+  .stamp{padding-top:0}
+  .cycle{padding-left:44px}
+  .dot{left:-44px;width:34px;height:34px;font-size:.76rem}
+  .rail{left:16px}
+  .wrap{padding-block:2.2rem 3.2rem}
+  h2{font-size:1.22rem}
+}
+</style>
+
+<div class="wrap">
+  <header>
+    <p class="kicker">Recursive Self-Improvement · Architecture</p>
+    <h1>RSI 自进化架构</h1>
+    <p class="lede">递归自我改进的全部难度不在"能改"，而在<strong>改完凭什么相信它更好、以及怎么退回去</strong>。下面用一条完整的搜索改写迭代，把四个部件、四道闸门和一次真实的拒绝摊开。</p>
+  </header>
+
+  <section>
+    <div class="sec-head"><span class="sec-num">01</span><h2>四段闭环</h2></div>
+    <p class="sec-note">每一轮都必须回到起点，并让起点变强。<b>基线、采样、评测、写回</b>缺任何一段，这套东西就退化成随机游走。</p>
+
+    <div class="cycle">
+      <div class="rail"></div>
+
+      <div class="stage">
+        <div class="dot">1</div>
+        <div class="stage-card">
+          <div class="who">基线 · Baseline</div>
+          <h4>冻结当前策略 P₀，绑定评测集 E 与分数 f₀</h4>
+          <p>策略要可版本化：<code>p0 = 改写规则v1 + 类目映射</code>。评测集要冻结快照、带版本号，且与后面的候选挖掘样本<b>物理分开</b>。</p>
+          <p>没有 f₀ 就没有"更好"这个判断，这一轮直接不成立。</p>
+        </div>
+      </div>
+
+      <div class="stage">
+        <div class="dot">2</div>
+        <div class="stage-card">
+          <div class="who">采样 · Sampling</div>
+          <h4>从失败样本里聚类出可改的维度</h4>
+          <p>不是"想个新点子"，而是让数据指出该改哪。<code>零结果 query</code>、<code>高曝光零点击 query</code>、<code>人工标注为差的相关性对</code>，三类聚成簇后各对应一个可改的位置。</p>
+          <p>这一步的产出是<b>问题清单</b>，不是方案。</p>
+        </div>
+      </div>
+
+      <div class="stage">
+        <div class="dot">3</div>
+        <div class="stage-card">
+          <div class="who">候选 · Candidates</div>
+          <h4>针对每个问题生成 1–N 个可独立开关的改动</h4>
+          <p>关键约束：候选之间要能<b>单独评测</b>。一个一次性换了五处的候选，通过了也不知道是哪一处起作用，失败也不知道该回滚什么。</p>
+        </div>
+      </div>
+
+      <div class="stage">
+        <div class="dot">4</div>
+        <div class="stage-card gate">
+          <div class="who">评测 · Shadow evaluation</div>
+          <h4>影子环境重放真实流量，分叉四道闸门</h4>
+          <p>用历史流量离线重放，不碰线上。四道闸门<b>全部</b>通过才算候选成立：分数、回归、延迟/成本、安全。</p>
+          <div class="forks">
+            <div class="fork pass">
+              <span class="yes-no">PASS</span>
+              四项全过 → 进入写回，成为新基线的一部分
+            </div>
+            <div class="fork reject">
+              <span class="yes-no">REJECT</span>
+              任一项不过 → 丢弃，并把<b>失败原因</b>回流到第 2 段，避免下一轮重复提交同一候选
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="stage">
+        <div class="dot">5</div>
+        <div class="stage-card">
+          <div class="who">写回 · Write-back</div>
+          <h4>P₁ = P₀ ⊕ 通过的候选，灰度后成为下一轮的 P₀</h4>
+          <p>灰度 5% → 25% → 100%，线上业务指标（CTR / CVR / GMV）掉出置信区间就自动回滚。</p>
+          <p>回滚必须是<b>一键</b>的：策略版本号与配置一起发布，退版本即退策略。</p>
+        </div>
+      </div>
+
+      <div class="loopback">
+        <span class="sym">↺</span>
+        <span><b>递归点在第 5 段回到第 1 段</b>：P₁ 成为新基线，同一个评测集上 f₁ &gt; f₀。于是下一轮的失败样本分布也变了（原来那批零结果 query 已经解决），所以候选池自动换新——这才叫"递归"：不是重复同一件事，而是站在变强的自己上重新发现问题。</span>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-num">02</span><h2>四道闸门，各拦一种死法</h2></div>
+    <p class="sec-note">评测段是 RSI 的全部成本所在，也是它和 auto-research 的分界。四道门对应四种常见的失败模式。</p>
+
+    <div class="tablebox">
+      <table>
+        <thead>
+          <tr><th>闸门</th><th>看什么</th><th>拦的死法</th><th>不过怎么办</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><b>① 增益</b></td>
+            <td>主指标相对 P₀ 的提升是否超过噪声阈值</td>
+            <td>把抖动当成进步</td>
+            <td><span class="tag t-rej">丢弃</span></td>
+          </tr>
+          <tr>
+            <td><b>② 回归</b></td>
+            <td>分维度（类目 / 品牌词 / 长尾 / 敏感词）逐个对比，任何一档跌幅超阈值即拒</td>
+            <td>按下葫芦浮起瓢</td>
+            <td><span class="tag t-rej">丢弃</span></td>
+          </tr>
+          <tr>
+            <td><b>③ 成本</b></td>
+            <td>p99 延迟、单次调用 token、召回通道数</td>
+            <td>用十倍算力换 0.1 分</td>
+            <td><span class="tag t-warn">降级或重做</span></td>
+          </tr>
+          <tr>
+            <td><b>④ 安全</b></td>
+            <td>敏感词、违禁品、品牌保护、可解释性留痕</td>
+            <td>指标涨了但业务不能上线</td>
+            <td><span class="tag t-rej">一票否决</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-num">03</span><h2>案例：一次搜索改写的完整迭代</h2></div>
+    <p class="sec-note">场景是电商搜索里最常见的痛点——长尾 query 改写。数字是示意，但每项都按真实评测口径给出，包括那一次被拒掉的候选。</p>
+
+    <div class="steps">
+      <div class="step">
+        <div class="stamp">T0<b>基线冻结</b></div>
+        <div class="step-body">
+          <h4>P₀ = 同义词词典 + 类目映射的规则式改写</h4>
+          <p>在三项指标上取基线，评测集 5,000 条 query（人工标注 <code>相关性等级 0–3</code>）冻结为 <code>E-v3</code>。</p>
+          <p>NDCG@10 <code>0.612</code>，零结果率 <code>8.4%</code>，p99 <code>168ms</code>。回归集另备：品牌词 5k、冷门类目 8k、敏感词 2k。</p>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="stamp">T1<b>挖失败样本</b></div>
+        <div class="step-body">
+          <h4>7 天线上日志聚出四类问题</h4>
+          <p>错别字（<code>阿迪达斯鞋孑</code>）、口语化（<code>夏天穿的凉快裤子</code>）、品牌型号混写（<code>iPhone 15 256 黑色 港版</code>）、跨类目意图（<code>送女朋友的礼物</code>）。</p>
+          <p class="verdict">注意：这批日志与评测集 E-v3 来自不同时间窗。同源是最常见的自欺——模型会学到"这批 query 的答案"，而不是"如何改写好 query"。</p>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="stamp">T2<b>四个候选</b></div>
+        <div class="step-body">
+          <h4>一个问题一个开关，互不耦合</h4>
+          <p>C1 纠错阈值下调 · C2 口语 query 走类目预测 · C3 品牌型号标准化 · C4 意图识别扩召回通道（权重 0.35）</p>
+          <p class="verdict rej">C1 被设计成必须单独评测——事实证明它是唯一被拒的那个。</p>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="stamp">T3<b>影子评测</b></div>
+        <div class="step-body">
+          <h4>重放 3 天真实流量</h4>
+          <p>主指标看 NDCG@10 增量，成本闸门卡 <code>p99 增幅 ≤ 20ms</code>，回归闸门卡"任一档跌幅 ≤ 0.2pt"。</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="bars">
+      <div class="bar-row">
+        <div class="bar-label">C1 纠错阈值下调<span class="sub">REJECTED · 回归 -0.40</span></div>
+        <div class="track"><div class="fill f-rej" style="width:30%"></div></div>
+        <div class="val">+0.30<small>NDCG</small></div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">C2 口语走类目预测<span class="sub">PASS · 延迟 +8ms</span></div>
+        <div class="track"><div class="fill f-pass" style="width:60%"></div></div>
+        <div class="val">+0.60<small>NDCG</small></div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">C3 品牌型号标准化<span class="sub">PASS · 收益偏小</span></div>
+        <div class="track"><div class="fill f-pass" style="width:20%"></div></div>
+        <div class="val">+0.20<small>NDCG</small></div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">C4 意图扩召回通道<span class="sub">PASS · 延迟 +11ms</span></div>
+        <div class="track"><div class="fill f-pass" style="width:50%"></div></div>
+        <div class="val">+0.50<small>NDCG</small></div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">C2 + C4 组合<span class="sub">ADOPTED · 零结果 8.4% → 5.1%</span></div>
+        <div class="track"><div class="fill f-adopt" style="width:90%"></div></div>
+        <div class="val">+0.90<small>NDCG</small></div>
+      </div>
+      <div class="axis">
+        <div></div>
+        <div class="ticks"><span>0</span><span>+0.30</span><span>+0.60</span><span>+0.90</span><span>+1.0pt</span></div>
+        <div></div>
+      </div>
+    </div>
+
+    <p class="bar-note"><b>C1 是最值得看的一行</b>：它的主指标 +0.30 是正的，单看增益闸门能过；但品牌词回归 -0.40pt，超出 0.2pt 阈值，被第二道门拦下。这就是"四道门必须同时开"的意义——只看主指标，这次迭代会把品牌词的搜索质量换掉，而品牌词恰恰是广告收入最集中的那一档。</p>
+
+    <div class="steps" style="margin-top:1.6rem">
+      <div class="step">
+        <div class="stamp">T4<b>写回</b></div>
+        <div class="step-body">
+          <h4>P₁ = 规则v1 + 类目预测扩招 + 意图通道权重 0.35</h4>
+          <p>灰度 5% → 25% → 100%，全程监控 CTR 与 GMV。14 天线上 GMV <code>+1.8%</code>，无回滚。</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="stamp">T5<b>第二轮</b></div>
+        <div class="step-body">
+          <h4>P₁ 成为新 P₀，失败样本已换一批</h4>
+          <p>零结果率降到 5.1% 后，剩下来的聚类变成"能出结果但排得不对"，于是这一轮的可改维度从<b>改写</b>转向<b>排序特征</b>。</p>
+          <p class="verdict pass">递归的好处正在这里：不是第二轮更聪明了，而是第二轮要解决的问题变难了——难度是被上一轮推上去的。</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="stamp">T6<b>负面池</b></div>
+        <div class="step-body">
+          <h4>被拒的候选也有产出</h4>
+          <p>C1 的拒绝理由写进负面样本池：<code>纠错阈值下调 → 品牌词回归 -0.40</code>。下一轮任何人（或任何 agent）再提同类候选，先撞上这条记录。</p>
+          <p class="verdict">负面结果的检索价值高于正结果：它直接缩小搜索空间，而正结果只说明"这条路走通了"。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-num">04</span><h2>为什么必须有"人"这一层</h2></div>
+
+    <div class="warnbox">
+      <h4>奖励黑客：最危险的不是做不到提升</h4>
+      <p>当候选生成器同时能看见评测集，它会学会<b>刷分</b>而不是解决问题：特判 query、猜标注答案、把难样本从评测集里"顺手"删掉。这类改动在离线评测里分数漂亮，上线后一文不值。</p>
+      <p>三条防线：评测集与挖掘样本物理隔离且不可由迭代器写入；每月轮换 20% 评测集并重新标注；灰度期看业务指标，不看离线分。</p>
+    </div>
+
+    <p class="sec-note" style="margin-top:1.4rem">第二层风险是<b>评测集漂移</b>——用户行为变了，评测集没变，于是迭代在优化一个已经不存在的世界。所以基线分数 f₀ 要定期重测，掉下来先换评测集，而不是继续迭代。</p>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-num">05</span><h2>映射回你的 harness</h2></div>
+    <p class="sec-note">如果你把 RSI 部件对应到 agent 的文件体系，会发现它缺的从来不是"记录"，而是第 4 段。</p>
+
+    <div class="pairs">
+      <div class="pair">
+        <div class="part">① 基线</div>
+        <div class="arrowto">↓</div>
+        <div class="where">settings.json · agents/*.md</div>
+        <p class="why">策略的定义处。问题是没有版本号，改了就没了对照基线。</p>
+      </div>
+      <div class="pair">
+        <div class="part">② 失败样本</div>
+        <div class="arrowto">↓</div>
+        <div class="where">failures.md · sessions/*.jsonl</div>
+        <p class="why">原料最充足的一环。缺的是聚类——并列条目，不是聚成簇的问题清单。</p>
+      </div>
+      <div class="pair">
+        <div class="part">③ 候选</div>
+        <div class="arrowto">↓</div>
+        <div class="where">skills/&lt;slug&gt;/SKILL.md</div>
+        <p class="why">流程沉淀在那里，但没有"这个技能比上一版好多少"的记录。</p>
+      </div>
+      <div class="pair">
+        <div class="part">④ 评测</div>
+        <div class="arrowto">↓</div>
+        <div class="where">evals · RSI-Manager</div>
+        <p class="why">唯一能把"更懂环境"变成"更强"的部件。没有它，前面三项只是自传。</p>
+      </div>
+      <div class="pair">
+        <div class="part">⑤ 人闸</div>
+        <div class="arrowto">↓</div>
+        <div class="where">STANDING.md · 审批</div>
+        <p class="why">禁令与批准权。agent 写不进去，这是设计出来的不对称。</p>
+      </div>
+      <div class="pair">
+        <div class="part">⑥ 回滚</div>
+        <div class="arrowto">↓</div>
+        <div class="where">git · 策略版本号</div>
+        <p class="why">文件自进化靠文件备份，RSI 靠版本与基线管理。前者能退，后者才能"退到某个已知好状态"。</p>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <p>架构部分按 RSI 的通用要件组织（基线 / 采样 / 评测 / 写回，四道闸门）。案例为说明性推演，指标口径参照搜索评测常用定义（NDCG@10、零结果率、分档回归阈值），数值非任何线上系统的实测结果。末节映射基于本机 <span class="mono">pi-hermes-memory@0.9.6</span> 的实际文件布局。</p>
+  </footer>
+</div>
